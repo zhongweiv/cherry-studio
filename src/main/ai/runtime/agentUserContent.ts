@@ -7,14 +7,17 @@ import type { CherryMessagePart } from '@shared/data/types/message'
 import { isScheduledRunReportPart } from '@shared/data/types/uiParts'
 
 import { buildDeliveryTurnContextText } from '../agentSession/deliveryTurnContext'
+import { classifyInlineSlashCommand } from '../agentSession/inlineHandoffGuard'
 
 export function withAgentContext(
   message: AgentSessionMessageEntity,
   context?: CherryMessagePart[]
 ): AgentSessionMessageEntity {
-  return context?.length
-    ? { ...message, data: { ...message.data, parts: [...context, ...(message.data.parts ?? [])] } }
-    : message
+  if (!context?.length) return message
+  const existing = message.data.parts ?? []
+  const parts =
+    classifyInlineSlashCommand(existing) === 'prompt' ? [...existing, ...context] : [...context, ...existing]
+  return { ...message, data: { ...message.data, parts } }
 }
 
 /**

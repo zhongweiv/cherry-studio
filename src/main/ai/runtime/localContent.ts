@@ -10,6 +10,7 @@ import { isScheduledRunReportPart, readCherryMeta } from '@shared/data/types/uiP
 import { parseDataUrl } from '@shared/utils/dataUrl'
 import { createLocalError } from '@shared/utils/localError'
 
+import { classifyInlineSlashCommand } from '../agentSession/inlineHandoffGuard'
 import { appendAgentAttachmentPaths, withAgentContext, wrapAgentSessionDeliveryContent } from './agentUserContent'
 import type { AgentRuntimeUserInput } from './types'
 
@@ -44,7 +45,10 @@ export async function buildLocalPromptContent(
   input: AgentRuntimeUserInput,
   capabilities: LocalPromptCapabilities
 ): Promise<LocalPromptBlock[]> {
+  const contextCount = input.context?.length ?? 0
+  const appendedContext = contextCount > 0 && classifyInlineSlashCommand(input.message.data?.parts) === 'prompt'
   const message = withAgentContext(input.message, input.context)
+  const totalParts = message.data.parts?.length ?? 0
   const textParts: string[] = []
   const mediaBlocks: Array<Exclude<LocalPromptBlock, { type: 'text' }>> = []
   const attachments: Array<{ filename?: string; path: string }> = []
@@ -63,8 +67,8 @@ export async function buildLocalPromptContent(
       throw new Error(`Unsupported local agent input: ${part.type}`)
     }
 
-    // withAgentContext prepends history. A missing old file must not block the new turn.
-    const historical = index < (input.context?.length ?? 0)
+    // withAgentContext prepends history on ordinary turns and appends it after prompt slash commands.
+    const historical = appendedContext ? index >= totalParts - contextCount : index < contextCount
     const rawPath = localFilePath(part)
     const readablePath = rawPath ? await verifyLocalFile(rawPath) : undefined
     const unavailable = () =>
