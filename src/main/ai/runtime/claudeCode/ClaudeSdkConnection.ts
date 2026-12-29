@@ -295,15 +295,21 @@ export abstract class ClaudeSdkConnection<
   private async prepareSdkUserMessage({
     message,
     context,
+    contextPlacement,
     systemReminder
   }: AgentRuntimeCommand): Promise<SDKUserMessage> {
     const promptMessage = this.localAgentProtocol
       ? message
       : await expandClaudeSkillChips(this.input.sessionId, message, this.spawnOptions?.skills)
-    return toSdkUserMessage(withAgentContext(promptMessage, context), this.resumeToken, systemReminder, {
-      supportsAttachmentReads: this.assistantFileToolsEnabled,
-      supportsImages: !isUniqueModelId(this.input.modelId) || resolveModelImageSupport(this.input.modelId)
-    })
+    return toSdkUserMessage(
+      withAgentContext(promptMessage, context, contextPlacement),
+      this.resumeToken,
+      systemReminder,
+      {
+        supportsAttachmentReads: this.assistantFileToolsEnabled,
+        supportsImages: !isUniqueModelId(this.input.modelId) || resolveModelImageSupport(this.input.modelId)
+      }
+    )
   }
 
   private get isRunActive(): boolean {
